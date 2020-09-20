@@ -26,7 +26,7 @@ werk run
 
 ## Defining jobs
 
-Let's focus on a more practical example from here on. Let's say we want to add jobs for building a Crystal project. There are several steps involved in doing this; for instance, before doing the final build, we must ensure that the code is formatted correctly and that the linter and test suite have passed without errors. Only then we can do the final build. Ok, let's put these steps together and see how the configuration looks like.
+Let's focus on a more practical example from here on. Let's say we want to add jobs for building a Crystal project. There are several steps involved in doing this; for instance, before doing the final build, we must ensure that the code is formatted correctly and that the linter and test suite have passed without errors. Only then we can do the final build. Ok, let's put these steps together and see how the configuration looks.
 
 ```yaml
 version: "1"
@@ -53,10 +53,38 @@ jobs:
       - crystal docs
       - open docs/index.html
 ```
+Now that we have a few jobs defined, we can start running them in the command line, examples below:
 
-## Variables
+```
+werk run test
+....
 
-## Task dependencies
+werk run lint
+...
+```
+Well, you get the idea. But how can we run the main job after the lint, format, and test jobs? Preferably we want to run the build job but automatically trigger the rest of them. The answer is in the next section, so let's take a look at that.
+
+## Dependencies
+
+To trigger the build job last, we need to tell it that it depends on the format, lint, and test jobs. We can do that easily by adding the needs property to the job definition. You can do this between all the jobs but make sure you don't end up having circular dependencies.  Even if you do, it's not a problem since Werk can automatically detect that for you and reject the execution.
+
+```yaml
+  main:
+    commands:
+      - shards build
+    needs:
+      - format
+      - lint
+      - test
+```
+With this adjustment in place, you can run the build job, and werk will figure out the execution plan, determine which jobs can run in parallel, and execute them for you in the right order. 
+
+```
+werk run
+```
+You can still run all the tasks independently if you want to.
+
+## Failure
 
 ## Verbosity
 
@@ -79,20 +107,8 @@ jobs:
       - echo "Other"
 ```
 
-## Execution
+## Variables
 
-* The dependency graph
-* Topological sort
-* Parallel job execution
-
-### Executors
-
-### Plan
-
-```
-werk plan main
-```
-
-### Report
+## Execution report
 
 **WIP**
