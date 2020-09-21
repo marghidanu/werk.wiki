@@ -69,13 +69,13 @@ Well, you get the idea. But how can we run the main job after the lint, format, 
 To trigger the build job last, we need to tell it that it depends on the format, lint, and test jobs. We can do that easily by adding the needs property to the job definition. You can do this between all the jobs but make sure you don't end up having circular dependencies.  Even if you do, it's not a problem since Werk can automatically detect that for you and reject the execution.
 
 ```yaml
-  main:
-    commands:
-      - shards build
-    needs:
-      - format
-      - lint
-      - test
+main:
+  commands:
+    - shards build
+  needs:
+    - format
+    - lint
+    - test
 ```
 With this adjustment in place, you can run the build job, and werk will figure out the execution plan, determine which jobs can run in parallel, and execute them for you in the right order. 
 
@@ -85,6 +85,16 @@ werk run
 You can still run all the tasks independently if you want to.
 
 ## Failure
+
+It might be that in some cases, we don't care if a job has failed, and we want to allow execution to continue.  Looking at our example, I can say that I don't care that much if the format job fails as long as the build succeeds. We can fix this quickly by adding the "can_fail" property to the job definition like this:
+
+```yaml
+format:
+  commands:
+    - crystal tool format --check
+  can_fail: true
+```
+If the job fails during the execution, a warning will be issued, but the execution flow will continue.
 
 ## Verbosity
 
