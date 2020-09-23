@@ -1,6 +1,6 @@
 ## macOS
 
-Werk is available for macOS via Homebrew
+Werk is available for macOS via Homebrew:
 
 ```
 brew tap marghidanu/werk
