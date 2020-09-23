@@ -1,3 +1,12 @@
+## macOS
+
+Werk is available for macOS via Homebrew
+
+```
+brew tap marghidanu/werk
+brew install werk
+```
+
 ## Building from source
 
 Ensure you have Crystal installed on your machine; installation instructions are available [here](https://crystal-lang.org/install/). Once you have Crystal up and running, you can start by cloning the Werk repository:
