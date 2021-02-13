@@ -1,124 +1,390 @@
-## Getting started
+# Getting started
 
-Let's start by creating a simple job in a file called **werk.yml** with the following content:
+## Setting up your playground
+
+To keep things clean, we'll start by creating a new directory and adding a file called `werk.yml` to it.
+
+```
+mkdir playground
+cd playground
+touch werk.yml
+```
+
+Now, please open the file in your favorite editor, and let's start working on it.
+
+## Jobs
+
+### Your first job
+
+We'll start by defining a job called `hello`, which prints a message.
 
 ```yaml
-version: "1"
+version: "1.0"
 
 jobs:
-  main:
-    description: "Hello, world."
+  hello:
+    executor: local
     commands:
-      - echo "Hello world!"
+      - echo "Hello there!"
 ```
 
-Now we can go to the terminal and change into the directory containing the **werk.yml** file. Let's execute the job and check the output:
+Now let's run this job, head to the terminal, and execute the job using the following command.
 
 ```
-werk run main
+werk run hello
 ```
 
-As you can see, we execute the **run** subcommand with and the job name (main); this is called the target job. "main" is the default target job, so you can execute the job by omitting the job name in this case, see the example below:
+Pretty simple right? Notice that we ran the job using the `run` command followed by the job name. That's called a target job; keep that in mind. Now that we know how to create jobs let's proceed to add more!
 
-```
-werk run
-```
+### Your second job
 
-## Defining jobs
-
-Let's focus on a more practical example from here on. Let's say we want to add jobs for building a Crystal project. There are several steps involved in doing this; for instance, before doing the final build, we must ensure that the code is formatted correctly and that the linter and test suite have passed without errors. Only then we can do the final build. Ok, let's put these steps together and see how the configuration looks.
+Ok, so we added a job for saying hello; let's add one for saying goodbye. Please note that job names are unique; you cannot have two jobs with the same name. 
 
 ```yaml
-version: "1"
+version: "1.0"
 
 jobs:
-  main:
+  hello:
+    executor: local
     commands:
-      - shards build
+      - echo "Hello there!"
 
-  format:
+  goodbye:
+    executor: local
     commands:
-      - crystal tool format --check
-
-  lint:
-    commands:
-      - ameba
-
-  test:
-    commands:
-      - crystal spec
-
-  docs:
-    commands:
-      - crystal docs
-      - open docs/index.html
+      - echo "Goodbye!"
 ```
-Now that we have a few jobs defined, we can start running them in the command line, examples below:
 
-```
-werk run test
-....
+Now we can choose between executing the `hello` or `goodbye` jobs. We'll follow the same procedure as in the previous step.
 
-werk run lint
-...
+```yaml
+werk run hello
+werk run goodbye
 ```
-Well, you get the idea. But how can we run the main job after the lint, format, and test jobs? Preferably we want to run the build job but automatically trigger the rest of them. The answer is in the next section, so let's take a look at that.
+
+### Main job
 
 ## Dependencies
 
-To trigger the build job last, we need to tell it that it depends on the format, lint, and test jobs. We can do that easily by adding the needs property to the job definition. You can do this between all the jobs but make sure you don't end up having circular dependencies.  Even if you do, it's not a problem since Werk can automatically detect that for you and reject the execution.
+Ok, running jobs on their own is sufficient, but sometimes some establish some dependencies between these jobs. Some jobs need to run before others; for example, you cannot say goodbye to someone you haven't met first. In our case, the `goodbye` job depends on `hello`. Let's adjust the configuration a little bit.
 
 ```yaml
-main:
-  commands:
-    - shards build
-  needs:
-    - format
-    - lint
-    - test
-```
-With this adjustment in place, you can run the build job, and werk will figure out the execution plan, determine which jobs can run in parallel, and execute them for you in the right order. 
-
-```
-werk run
-```
-You can still run all the tasks independently if you want to.
-
-## Failure
-
-It might be that in some cases, we don't care if a job has failed, and we want to allow execution to continue.  Looking at our example, I can say that I don't care that much if the format job fails as long as the build succeeds. We can fix this quickly by adding the "can_fail" property to the job definition like this:
-
-```yaml
-format:
-  commands:
-    - crystal tool format --check
-  can_fail: true
-```
-If the job fails during the execution, a warning will be issued, but the execution flow will continue.
-
-## Verbosity
-
-Not all jobs have a relevant output. In case you want to disable it, you can do so in the job's definition. Let's look at a simple example:
-
-```yaml
-version: "1"
+version: "1.0"
 
 jobs:
-  main:
+  hello:
+    executor: local
     commands:
-      - echo "This"
-      - echo "...and that"
-    silent: true
+      - echo "Hello there!"
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye!"
     needs:
-      - other
-  
-  other:
-    commands:
-      - echo "Other"
+      - hello
 ```
+
+Now with this small adjustment in place, let's run the `goodbye` job again. You will notice that first, it will run the `hello` job.
+
+```
+werk run goodbye
+```
+
+That's how dependencies are declared. Be careful of circular dependencies; Werk will detect them automatically and refuse to run.
 
 ## Variables
 
-## Execution report
+### Local variables
 
-**WIP**
+Let's customize the pipeline to support a name. We'll start by adding a variables section to each job that contains a variable declaration with a default value and adjust the command to make use of the variable.
+
+```yaml
+version: "1.0"
+
+jobs:
+  hello:
+    executor: local
+    variables:
+      NAME: Peter
+    commands:
+      - echo "Hello ${NAME}!"
+
+  goodbye:
+    executor: local
+    variables:
+      NAME: Peter
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+```
+
+Ok, let's run it:
+
+```
+werk run goodbye
+```
+
+### Global variables
+
+Ok, we added the local variables for each job, but it's a bit lengthy; if we want to change the name, we have to do it in two places, once in the `hello` job and another in the `goodbye` job. We can drop the local declarations in favor of a global variable.
+
+```yaml
+version: "1.0"
+
+variables:
+  NAME: Peter
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello ${NAME}!"
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+```
+
+Running it, you'll notice that the pipeline behaves the same, but we're not repeating ourselves.
+
+```
+werk run goodbye
+```
+
+### Passing variables 
+
+Wow, that's great, but what if we meet **Jane** instead of **Peter**, or anybody else for that matter. We need a way of providing the name without editing the script every time. Ok, let's rerun it:
+
+```
+werk run goodbye -e NAME=Jane
+```
+
+That's it; we've met Jane. 
+
+### Predeclared variables
+
+Werk makes some internal variables available for you; let's inspect them by adding another job in the file.
+
+```yaml
+version: "1.0"
+
+variables:
+  NAME: Peter
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello ${NAME}!"
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+
+  env:
+    executor: local
+    commands:
+      - env | grep WERK
+```
+
+Now let's take a look at these variables:
+
+```
+werk run env
+```
+
+## Errors
+
+When Werk encounters an error will stop the execution of the pipeline.
+
+```yaml
+version: "1.0"
+
+variables:
+  NAME: Peter
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello ${NAME}!"
+      - exit 1
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+
+  env:
+    executor: local
+    commands:
+      - env | grep WERK
+```
+
+Let's try that out:
+
+```
+werk run goodbye
+```
+
+### Ignoring errors
+
+You'll notice that the pipeline execution stops after the `exit` command is executed. But what if we want to ignore the error? Yep, we can do that!
+
+```yaml
+version: "1.0"
+
+variables:
+  NAME: Peter
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello ${NAME}!"
+      - exit 1
+    can_fail: true
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+
+  env:
+    executor: local
+    commands:
+      - env | grep WERK
+```
+
+Now let's try that again:
+
+```
+werk run goodbye
+```
+
+You should see that the execution continues, and the `goodbye` job gets executed.
+
+## Mute job
+
+If your job output gets too verbose, you can disable it by adding the `silent` property.
+
+```yaml
+version: "1.0"
+
+variables:
+  NAME: Peter
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello ${NAME}!"
+      - exit 1
+    can_fail: true
+
+  goodbye:
+    executor: local
+    commands:
+      - echo "Goodbye ${NAME}!"
+    needs:
+      - hello
+    silent: true
+```
+
+## Parallelism
+
+### Maximum number of jobs 
+
+Werk will try to optimize execution as much as possible by creating an execution plan and determining if jobs can run in parallel. But there's a limit to how many things run in parallel; that limit by default is 32, but that limit can be adjusted based on the machine's capabilities. The example below changes the limit to 10.
+
+```
+werk run -j 10
+```
+
+One neat trick to force the pipeline to execute sequentially is to set the limit to 1; this causes the pipeline to run one job at a time.
+
+```
+werk run -j 1
+```
+
+### Output
+
+As you've probably noticed so far, the output for the jobs is prefixed with the name. In the case of parallel jobs, the output will be combined.
+
+## Executors
+
+### Local
+
+[TODO] Add a description for the local executor
+
+### Docker
+
+Werk has support for Docker; this means that jobs can run inside Docker containers. Werk will pull images and manage the container state for you. It will automatically mount the working directory inside the container and run all commands inside of it. This feature does require you to have Docker installed on your machine.
+
+### Using an image
+
+You can use any public image from Docker Hub; for now, we don't support building custom images on the fly or images that require authentication.
+
+```yaml
+version: "1.0"
+
+jobs:
+  hello:
+    executor: docker
+    image: ubuntu:focal
+    commands:
+      - apt-get update -qq
+      - apt-get install -y build-essential
+```
+
+#### Overriding container entrypoint
+
+Sometimes Docker images have a predefined entry point, which is not suitable for our workload. Let's take the Kaniko image, in which the shell interpreter is not located on the standard path. We can adjust this using the `entrypoint` property on the job.
+
+```yaml
+version: "1.0"
+
+jobs:
+  kaniko:
+    executor: docker
+    image: gcr.io/kaniko-project/executor:debug
+    entrypoint: ["/busybox/sh"]
+    commands:
+      - >-
+        /kaniko/executor 
+        --context . 
+        --dockerfile Dockerfile 
+        --no-push
+```
+
+#### Additional volumes
+
+[TODO] Add description on how to mount additional volumes
+
+## Practices
+
+### Plan before you run
+
+To see what's being run before running, use the `plan` command. This command will show you how the jobs execute and what jobs will run in parallel.
+
+```
+werk plan [target_job]
+```
+
+### Get an execution report
+
+```
+werk run -r [target_job]
+```
