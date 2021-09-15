@@ -2,7 +2,7 @@
 
 ## Setting up your playground
 
-To keep things clean, we'll start by creating a new directory and adding a file called `werk.yml` to it.
+We'll start by creating a new directory and adding a file called `werk.yml` to keep things clean.
 
 ```
 mkdir playground
@@ -34,7 +34,7 @@ Now let's run this job, head to the terminal, and execute the job using the foll
 werk run hello
 ```
 
-Pretty simple right? Notice that we ran the job using the `run` command followed by the job name. That's called a target job; keep that in mind. Now that we know how to create jobs, let's proceed to add more!
+Pretty simple right? Notice that we ran the job using the `run` command followed by the job name. That's called a target job; keep that in mind. Now that we know how to create jobs let's proceed to add more!
 
 ### Your second job
 
@@ -66,7 +66,7 @@ werk run goodbye
 
 ## Dependencies
 
-Ok, running jobs on their own is sufficient, but sometimes some establish some dependencies between these jobs. Some jobs need to run before others; for example, you cannot say goodbye to someone you haven't met first. In our case, the `goodbye` job depends on `hello`. Let's adjust the configuration a little bit.
+Okay, running jobs on their own is sufficient, but sometimes some dependencies between them. Some jobs need to run before others; for example, you cannot say goodbye to someone you haven't met first. In our case, the `goodbye` job depends on `hello`. Let's adjust the configuration a little bit.
 
 ```yaml
 version: "1.0"
@@ -97,7 +97,7 @@ That's how dependencies are declared. Be careful of circular dependencies; Werk 
 
 ### Local variables
 
-Let's customize the pipeline to support a name. We'll start by adding a variables section to each job that contains a variable declaration with a default value and adjust the command to make use of the variable.
+Let's customize the pipeline to support a name. We'll start by adding a variables section to each job containing a variable declaration with a default value and adjusting the command to use the variable.
 
 ```yaml
 version: "1.0"
@@ -155,6 +155,36 @@ Running it, you'll notice that the pipeline behaves the same, but we're not repe
 ```
 werk run goodbye
 ```
+
+### Loading variables from dotenv files
+
+There are cases in which we want to keep the variables separate from the configuration, especially when we have secrets. Werk supports loading variables directly from dotfiles both globally and locally. Here's an example of how to use dotenv files:
+
+```yaml
+version: "1.0"
+
+dotenv:
+  - globals.env
+  - secrets.env
+
+jobs:
+  hello:
+    executor: local
+    commands:
+      - echo "Hello there!"
+      - echo $MY_SECRET_GLOBAL
+
+  goodbye:
+    executor: local
+    dotenv:
+      - locals.env
+    commands:
+      - echo "Goodbye!"
+      - echo $MY_SECRET_GLOBAL
+      - echo $MY_SECRET_LOCAL
+```
+
+**NOTE:** It's recommended NOT to check in these dotenv files.
 
 ### Passing variables 
 
@@ -307,7 +337,7 @@ jobs:
 
 ### Maximum number of jobs 
 
-Werk will try to optimize execution as much as possible by creating an execution plan and determining if jobs can run in parallel. But there's a limit to how many things run in parallel; that limit by default is 32, but that limit can be adjusted based on the machine's capabilities. The example below changes the limit to 10.
+Werk will optimize execution as much as possible by creating an execution plan and determining if jobs can run in parallel. But there's a limit to how many things run in parallel; that limit by default is 32, but that limit can be adjusted based on the machine's capabilities. The example below changes the limit to 10.
 
 ```
 werk run -j 10
@@ -321,7 +351,7 @@ werk run -j 1
 
 ### Output
 
-As you've probably noticed so far, the output for the jobs is prefixed with the name. In the case of parallel jobs, Will combine the output.
+As you've probably noticed so far, the output for the jobs is prefixed with the name. In the case of parallel jobs, it will combine the output.
 
 ## Executors
 
