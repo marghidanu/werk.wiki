@@ -161,7 +161,72 @@ jobs:
       - crystal spec
 ```
 
-Running `werk run qa` will execute `lint` and `test` in parallel (since they're independent), then complete the `qa` job itself which does nothing. This pattern is useful for organizing pipelines into logical groups:
+Running `werk run qa` will execute `lint` and `test` in parallel (since they're independent), then complete the `qa` job itself which does nothing.
+
+### Wildcard dependencies
+
+Instead of listing every dependency by name, you can use glob patterns to match multiple jobs at once:
+
+```yaml
+version: "1"
+
+jobs:
+  qa:
+    description: "Run all quality checks"
+    executor: local
+    needs:
+      - lint:*
+
+  lint:crystal:
+    executor: local
+    commands:
+      - crystal run bin/ameba.cr
+
+  lint:dockerfile:
+    executor: local
+    commands:
+      - hadolint Dockerfile
+```
+
+The pattern `lint:*` matches all jobs whose names start with `lint:`. You can mix wildcards with exact names:
+
+```yaml
+needs:
+  - lint:*
+  - test
+```
+
+Werk uses full glob syntax for pattern matching. Here are all the supported patterns:
+
+| Pattern | Description                | Example            | Matches                           |
+| ------- | -------------------------- | ------------------ | --------------------------------- |
+| `*`     | Any sequence of characters | `lint:*`           | `lint:crystal`, `lint:dockerfile` |
+| `?`     | Any single character       | `build:v?`         | `build:v1`, `build:v2`            |
+| `[...]` | Character class            | `step[1-3]`        | `step1`, `step2`, `step3`         |
+| `{a,b}` | Alternation                | `{lint,test}:ruby` | `lint:ruby`, `test:ruby`          |
+
+```yaml
+# Match all lint jobs
+needs:
+  - lint:*
+
+# Match specific variants
+needs:
+  - deploy:{staging,production}
+
+# Match single-character suffixes
+needs:
+  - phase?
+
+# Combine patterns with exact names
+needs:
+  - lint:*
+  - build
+```
+
+If a pattern matches no jobs, Werk logs a warning and continues.
+
+This pattern is useful for organizing pipelines into logical groups:
 
 ```yaml
 jobs:
@@ -318,10 +383,10 @@ Werk makes several internal variables available to every job:
 You can inspect them:
 
 ```yaml
-  env:
-    executor: local
-    commands:
-      - env | grep WERK
+env:
+  executor: local
+  commands:
+    - env | grep WERK
 ```
 
 ## Errors
@@ -452,14 +517,14 @@ werk run -r [target]
 
 This displays a table with a row per job containing:
 
-| Column | Description |
-|---|---|
-| **Name** | The job name |
-| **Stage** | The stage number in the execution plan (0-indexed) |
-| **Status** | `OK` (green) or `Failed` (red) |
-| **Exit code** | The process exit code (0 = success) |
-| **Duration** | Wall-clock time in seconds (e.g., `1.234 secs`) |
-| **Executor** | Which executor ran the job (`local` or `docker`) |
+| Column        | Description                                        |
+| ------------- | -------------------------------------------------- |
+| **Name**      | The job name                                       |
+| **Stage**     | The stage number in the execution plan (0-indexed) |
+| **Status**    | `OK` (green) or `Failed` (red)                     |
+| **Exit code** | The process exit code (0 = success)                |
+| **Duration**  | Wall-clock time in seconds (e.g., `1.234 secs`)    |
+| **Executor**  | Which executor ran the job (`local` or `docker`)   |
 
 Example output:
 
@@ -586,12 +651,14 @@ werk vault encrypt secrets.env
 You'll be prompted to enter and confirm a password. All plaintext values in the file will be replaced with encrypted versions prefixed with `encrypted:`. Already-encrypted values are skipped automatically, so it's safe to run `encrypt` on a partially encrypted file — Werk will report which keys were skipped.
 
 Before:
+
 ```
 DATABASE_URL=postgres://user:pass@localhost/db
 API_KEY=sk-1234567890
 ```
 
 After:
+
 ```
 DATABASE_URL=encrypted:base64encodeddata...
 API_KEY=encrypted:base64encodeddata...
@@ -747,52 +814,53 @@ Jobs can check this variable to skip confirmation dialogs.
 ## Configuration reference
 
 ```yaml
-version: "1"                  # Configuration format version
-description: "My project"       # Optional description
+version: "1" # Configuration format version
+description: "My project" # Optional description
 
-max_jobs: 0                     # Max parallel jobs (0 = auto, based on CPU count)
+max_jobs: 0 # Max parallel jobs (0 = auto, based on CPU count)
 
-dotenv:                         # Global dotenv files
+dotenv: # Global dotenv files
   - .env
   - secrets.env
 
-variables:                      # Global variables
+variables: # Global variables
   ENV: production
 
 jobs:
   build:
     description: "Build the project"
-    executor: local              # Run on the host machine
-    interpreter: /bin/sh         # Shell interpreter (default: /bin/sh)
-    commands:                    # Commands to execute
+    executor: local # Run on the host machine
+    interpreter: /bin/sh # Shell interpreter (default: /bin/sh)
+    commands: # Commands to execute
       - echo "Building..."
       - make build
-    needs:                       # Job dependencies
+    needs: # Job dependencies (supports glob patterns)
       - test
-    variables:                   # Job-specific variables
+      - lint:*
+    variables: # Job-specific variables
       CFLAGS: -O2
-    dotenv:                      # Job-specific dotenv files
+    dotenv: # Job-specific dotenv files
       - build.env
-    can_fail: false              # Continue pipeline on failure (default: false)
-    silent: false                # Suppress output (default: false)
+    can_fail: false # Continue pipeline on failure (default: false)
+    silent: false # Suppress output (default: false)
 
   test:
     description: "Run tests in Docker"
-    executor: docker             # Run inside a container
-    commands:                    # Commands to execute
+    executor: docker # Run inside a container
+    commands: # Commands to execute
       - npm test
-    needs:                       # Job dependencies
+    needs: # Job dependencies
       - lint
-    variables:                   # Job-specific variables
+    variables: # Job-specific variables
       NODE_ENV: test
-    dotenv:                      # Job-specific dotenv files
+    dotenv: # Job-specific dotenv files
       - test.env
-    can_fail: false              # Continue pipeline on failure (default: false)
-    silent: false                # Suppress output (default: false)
+    can_fail: false # Continue pipeline on failure (default: false)
+    silent: false # Suppress output (default: false)
     # Docker-specific options:
-    image: node:20               # Docker image (default: alpine:latest)
-    entrypoint: ["/bin/sh"]      # Container entrypoint (default: ["/bin/sh"])
-    volumes:                     # Additional volume mounts
+    image: node:20 # Docker image (default: alpine:latest)
+    entrypoint: ["/bin/sh"] # Container entrypoint (default: ["/bin/sh"])
+    volumes: # Additional volume mounts
       - /var/cache:/opt/cache
-    network_mode: bridge         # Docker network mode (default: bridge)
+    network_mode: bridge # Docker network mode (default: bridge)
 ```
